@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0F3D2E">
+<title>Libro de Gastos</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='16' fill='%230F3D2E'/><text x='50' y='68' font-size='55' text-anchor='middle' fill='%23B8862F' font-family='serif'>L</text></svg>">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+  :root{
+    --ledger:#0F3D2E; --paper:#F5F3EC; --paperLine:#E3DFCF; --ink:#23291F;
+    --inkSoft:#5B5648; --burgundy:#8C3A3A; --gold:#B8862F; --teal:#2F7A5C;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);font-family:'Inter',sans-serif;color:var(--ink);}
+  .wrap{max-width:1000px;margin:0 auto;padding:20px;}
+  .topbar{background:var(--ledger);color:var(--paper);padding:20px;}
+  .topbar-inner{max-width:1000px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;}
+  h1{font-family:'Fraunces',serif;font-weight:700;font-size:26px;margin:0;}
+  .sub{margin:2px 0 0;font-size:12px;color:#BFD3C7;font-family:'IBM Plex Mono',monospace;}
+  .stat-label{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#BFD3C7;font-family:'IBM Plex Mono',monospace;}
+  .stat-value{font-family:'IBM Plex Mono',monospace;font-size:16px;color:#fff;}
+  .stamp{width:84px;height:84px;border-radius:50%;border:2px dashed var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-4deg);flex-shrink:0;}
+  .stamp span:first-child{font-size:8px;letter-spacing:.1em;color:var(--gold);font-family:'IBM Plex Mono',monospace;}
+  .stamp span:last-child{font-family:'IBM Plex Mono',monospace;font-size:12px;transform:rotate(4deg);margin-top:2px;}
+  .card{background:#fff;border:1px solid var(--paperLine);border-radius:6px;padding:16px;}
+  .box{padding:8px 12px;border-radius:4px;font-size:12.5px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .box-error{background:#F7E7E7;border:1px solid var(--burgundy);color:var(--burgundy);}
+  .box-notice{background:#F0EEE4;border:1px solid var(--paperLine);color:var(--inkSoft);}
+  .tabs{display:flex;gap:8px;margin-bottom:16px;}
+  .tab{padding:8px 16px;border-radius:20px;font-size:13px;font-weight:500;border:1px solid var(--paperLine);background:#fff;color:var(--inkSoft);cursor:pointer;}
+  .tab.active-g{background:var(--burgundy);color:#fff;border-color:var(--burgundy);}
+  .tab.active-i{background:var(--teal);color:#fff;border-color:var(--teal);}
+  label.f{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--inkSoft);font-family:'IBM Plex Mono',monospace;margin-bottom:4px;display:block;}
+  input,select{background:#fff;border:1px solid var(--paperLine);border-radius:4px;padding:8px 10px;font-size:14px;color:var(--ink);font-family:'Inter',sans-serif;width:100%;}
+  .grid-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;}
+  .span2{grid-column:span 2;}
+  .btn{border:none;border-radius:4px;padding:9px 18px;font-size:13.5px;font-weight:500;cursor:pointer;color:#fff;font-family:'Inter',sans-serif;}
+  .btn-ghost{background:none;border:1px solid var(--paperLine);color:var(--inkSoft);padding:8px 12px;font-size:13px;}
+  .filter-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:12px;}
+  .chip{font-size:12px;padding:5px 10px;border-radius:20px;border:1px solid var(--paperLine);background:#fff;color:var(--inkSoft);font-family:'IBM Plex Mono',monospace;cursor:pointer;}
+  .chip.active{color:#fff;}
+  .main-grid{display:grid;grid-template-columns:1.6fr 1fr;gap:20px;align-items:start;}
+  @media (max-width:780px){.main-grid{grid-template-columns:1fr;}}
+  .list-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  .list-inner{min-width:540px;}
+  .row-head,.row-item{display:grid;grid-template-columns:48px 86px 1fr 120px 95px 28px;gap:8px;padding:10px 12px;align-items:center;border-bottom:1px solid var(--paperLine);}
+  .row-head{background:var(--paper);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--inkSoft);font-family:'IBM Plex Mono',monospace;}
+  .row-item{font-size:13.5px;}
+  .row-item:nth-child(odd){background:#FBFAF6;}
+  .code{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;}
+  .date-cell{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--inkSoft);}
+  .amount-cell{text-align:right;font-family:'IBM Plex Mono',monospace;font-weight:500;}
+  .del{cursor:pointer;text-align:right;color:var(--inkSoft);font-size:15px;}
+  .total-row{display:flex;justify-content:space-between;padding:12px 14px;background:var(--paper);font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:500;}
+  .empty{padding:36px 16px;text-align:center;color:var(--inkSoft);font-size:13px;}
+  .legend-row{display:flex;justify-content:space-between;font-size:12px;margin-top:4px;}
+  .summary-box{background:var(--ledger);border-radius:6px;padding:16px;color:#fff;}
+  .summary-line{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;}
+  .hr{height:1px;background:#ffffff33;margin:8px 0;}
+  .label-sm{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--inkSoft);font-family:'IBM Plex Mono',monospace;margin-bottom:10px;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const CATEGORIES=[
+  {code:"101",name:"Alimentación",color:"#8C3A3A"},
+  {code:"102",name:"Transporte",color:"#B8862F"},
+  {code:"103",name:"Vivienda",color:"#2F6E5A"},
+  {code:"104",name:"Servicios",color:"#3B6E8F"},
+  {code:"105",name:"Salud",color:"#6B4E8C"},
+  {code:"106",name:"Entretenimiento",color:"#B5651D"},
+  {code:"107",name:"Educación",color:"#4E6350"},
+  {code:"108",name:"Ropa",color:"#A24E6B"},
+  {code:"109",name:"Ahorro/Inversión",color:"#3E7C5C"},
+  {code:"110",name:"Deudas",color:"#7A4B3A"},
+  {code:"111",name:"Otros",color:"#5B5B5B"},
+];
+const INCOME_TYPES=[
+  {code:"201",name:"Salario",color:"#2F7A5C"},
+  {code:"202",name:"Freelance",color:"#3B6E8F"},
+  {code:"203",name:"Negocio propio",color:"#B8862F"},
+  {code:"204",name:"Inversiones",color:"#6B4E8C"},
+  {code:"205",name:"Ventas",color:"#B5651D"},
+  {code:"206",name:"Regalo",color:"#A24E6B"},
+  {code:"207",name:"Reembolso",color:"#4E6350"},
+  {code:"208",name:"Otro",color:"#5B5B5B"},
+];
+const METHODS=["Efectivo","Tarjeta de débito","Tarjeta de crédito","Transferencia"];
+const MONTHS_ES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+
+const catInfo=n=>CATEGORIES.find(c=>c.name===n)||CATEGORIES[CATEGORIES.length-1];
+const incInfo=n=>INCOME_TYPES.find(c=>c.name===n)||INCOME_TYPES[INCOME_TYPES.length-1];
+const todayISO=()=>new Date().toISOString().slice(0,10);
+const fmt=n=>"$"+(Number(n)||0).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+function load(key,fallback){
+  try{ const v=localStorage.getItem(key); return v?JSON.parse(v):fallback; }
+  catch(e){ return fallback; }
+}
+function save(key,value){
+  try{ localStorage.setItem(key,JSON.stringify(value)); return true; }
+  catch(e){ return false; }
+}
+
+let state={
+  tab:"gastos",
+  expenses: load("libroGastos_expenses",[]),
+  incomes: load("libroGastos_incomes",[]),
+  form:{date:todayISO(),category:CATEGORIES[0].name,description:"",method:METHODS[0],amount:"",notes:""},
+  incomeForm:{date:todayISO(),type:INCOME_TYPES[0].name,source:"",amount:"",notes:""},
+  dateFrom:"", dateTo:"", activeCats:[], activeIncomeTypes:[], search:"", incomeSearch:"",
+  error:"", notice: (localStorage.getItem ? "" : "Este navegador no soporta guardado local; los datos no persistirán."),
+};
+
+let pieChart=null, barChart=null;
+
+function persistExpenses(){ if(!save("libroGastos_expenses",state.expenses)) state.notice="No se pudo guardar en este navegador."; }
+function persistIncomes(){ if(!save("libroGastos_incomes",state.incomes)) state.notice="No se pudo guardar en este navegador."; }
+
+function filteredExpenses(){
+  return state.expenses.filter(x=>
+    (!state.dateFrom||x.date>=state.dateFrom) &&
+    (!state.dateTo||x.date<=state.dateTo) &&
+    (!state.activeCats.length||state.activeCats.includes(x.category)) &&
+    (!state.search||x.description.toLowerCase().includes(state.search.toLowerCase()))
+  ).sort((a,b)=>a.date<b.date?1:-1);
+}
+function filteredIncomes(){
+  return state.incomes.filter(x=>
+    (!state.dateFrom||x.date>=state.dateFrom) &&
+    (!state.dateTo||x.date<=state.dateTo) &&
+    (!state.activeIncomeTypes.length||state.activeIncomeTypes.includes(x.type)) &&
+    (!state.incomeSearch||x.source.toLowerCase().includes(state.incomeSearch.toLowerCase()))
+  ).sort((a,b)=>a.date<b.date?1:-1);
+}
+
+function addExpense(){
+  const f=state.form; const amt=parseFloat(f.amount);
+  if(!f.date||!f.category||!amt||amt<=0){ state.error="Revisa fecha, categoría y un monto mayor a cero."; renderDynamic(); return; }
+  state.error="";
+  state.expenses.unshift({id:uid(),...f,amount:amt});
+  state.form={date:todayISO(),category:CATEGORIES[0].name,description:"",method:METHODS[0],amount:"",notes:""};
+  persistExpenses();
+  renderShell();
+}
+function addIncome(){
+  const f=state.incomeForm; const amt=parseFloat(f.amount);
+  if(!f.date||!f.type||!amt||amt<=0){ state.error="Revisa fecha, tipo y un monto mayor a cero."; renderDynamic(); return; }
+  state.error="";
+  state.incomes.unshift({id:uid(),...f,amount:amt});
+  state.incomeForm={date:todayISO(),type:INCOME_TYPES[0].name,source:"",amount:"",notes:""};
+  persistIncomes();
+  renderShell();
+}
+function removeExpense(id){ state.expenses=state.expenses.filter(x=>x.id!==id); persistExpenses(); renderDynamic(); }
+function removeIncome(id){ state.incomes=state.incomes.filter(x=>x.id!==id); persistIncomes(); renderDynamic(); }
+function toggleCat(name){ const i=state.activeCats.indexOf(name); i>-1?state.activeCats.splice(i,1):state.activeCats.push(name); renderDynamic(); }
+function toggleIncomeType(name){ const i=state.activeIncomeTypes.indexOf(name); i>-1?state.activeIncomeTypes.splice(i,1):state.activeIncomeTypes.push(name); renderDynamic(); }
+function switchTab(t){ state.tab=t; state.error=""; renderShell(); }
+function clearFilters(){ state.dateFrom=""; state.dateTo=""; state.activeCats=[]; state.activeIncomeTypes=[]; state.search=""; state.incomeSearch=""; renderShell(); }
+function updateField(obj,key,val){ state[obj][key]=val; }
+function updateFilter(key,val){ state[key]=val; renderDynamic(); }
+function closeError(){ state.error=""; renderDynamic(); }
+function closeNotice(){ state.notice=""; renderDynamic(); }
+
+function exportExcel(){
+  const isG=state.tab==="gastos";
+  const fe=filteredExpenses(), fi=filteredIncomes();
+  const totE=fe.reduce((s,x)=>s+x.amount,0), totI=fi.reduce((s,x)=>s+x.amount,0);
+  const wb=XLSX.utils.book_new();
+
+  const rows=fe.map(x=>({Fecha:x.date,"Código":catInfo(x.category).code,Categoría:x.category,Descripción:x.description,Método:x.method,Monto:x.amount,Notas:x.notes||""}));
+  rows.push({Fecha:"","Código":"",Categoría:"",Descripción:"",Método:"TOTAL",Monto:totE,Notas:""});
+  const ws1=XLSX.utils.json_to_sheet(rows); ws1["!cols"]=[{wch:12},{wch:8},{wch:18},{wch:30},{wch:18},{wch:12},{wch:25}];
+  XLSX.utils.book_append_sheet(wb,ws1,"Gastos");
+
+  const rowsI=fi.map(x=>({Fecha:x.date,"Código":incInfo(x.type).code,Tipo:x.type,Fuente:x.source,Monto:x.amount,Notas:x.notes||""}));
+  rowsI.push({Fecha:"","Código":"",Tipo:"TOTAL",Fuente:"",Monto:totI,Notas:""});
+  const ws2=XLSX.utils.json_to_sheet(rowsI); ws2["!cols"]=[{wch:12},{wch:8},{wch:16},{wch:25},{wch:12},{wch:25}];
+  XLSX.utils.book_append_sheet(wb,ws2,"Ingresos");
+
+  const byCat={}; fe.forEach(x=>byCat[x.category]=(byCat[x.category]||0)+x.amount);
+  const sr=Object.entries(byCat).map(([k,v])=>({Categoría:k,Total:v})); sr.push({Categoría:"TOTAL",Total:totE});
+  const ws3=XLSX.utils.json_to_sheet(sr); ws3["!cols"]=[{wch:20},{wch:14}];
+  XLSX.utils.book_append_sheet(wb,ws3,"Resumen Gastos");
+
+  const bySrc={}; fi.forEach(x=>{const k=x.source&&x.source.trim()?x.source.trim():x.type; bySrc[k]=(bySrc[k]||0)+x.amount;});
+  const sr2=Object.entries(bySrc).map(([k,v])=>({Fuente:k,Total:v})); sr2.push({Fuente:"TOTAL",Total:totI});
+  const ws4=XLSX.utils.json_to_sheet(sr2); ws4["!cols"]=[{wch:22},{wch:14}];
+  XLSX.utils.book_append_sheet(wb,ws4,"Resumen Ingresos");
+
+  XLSX.writeFile(wb,`libro-de-gastos-${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+
+function renderShell(){
+  const isG=state.tab==="gastos";
+  const app=document.getElementById("app");
+  app.innerHTML = `
+    <div class="topbar"><div class="topbar-inner">
+      <div>
+        <h1>Libro de Gastos</h1>
+        <p class="sub" id="countStat"></p>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px;">
+        <div style="text-align:right;">
+          <div class="stat-label">Ingresos totales</div>
+          <div class="stat-value" id="incomeStat"></div>
+        </div>
+        <div class="stamp"><span>BALANCE</span><span id="balanceStat"></span></div>
+      </div>
+    </div></div>
+    <div class="wrap">
+      <div id="errorBox"></div>
+      <div id="noticeBox"></div>
+      <div class="tabs">
+        <div class="tab ${isG?"active-g":""}" onclick="switchTab('gastos')">Gastos</div>
+        <div class="tab ${!isG?"active-i":""}" onclick="switchTab('ingresos')">Ingresos</div>
+      </div>
+      <div class="card" style="margin-bottom:20px;">
+        <div class="label-sm">${isG?"Nuevo gasto":"Nuevo ingreso"}</div>
+        ${isG ? `
+          <div class="grid-form">
+            <div><label class="f">Fecha</label><input type="date" value="${state.form.date}" oninput="updateField('form','date',this.value)"></div>
+            <div><label class="f">Categoría</label>
+              <select oninput="updateField('form','category',this.value)">
+                ${CATEGORIES.map(c=>`<option value="${c.name}" ${c.name===state.form.category?"selected":""}>${c.code} · ${c.name}</option>`).join("")}
+              </select>
+            </div>
+            <div class="span2"><label class="f">Descripción</label><input type="text" placeholder="¿En qué gastaste?" value="${state.form.description}" oninput="updateField('form','description',this.value)"></div>
+            <div><label class="f">Método</label>
+              <select oninput="updateField('form','method',this.value)">
+                ${METHODS.map(m=>`<option value="${m}" ${m===state.form.method?"selected":""}>${m}</option>`).join("")}
+              </select>
+            </div>
+            <div><label class="f">Monto</label><input type="number" step="0.01" placeholder="0.00" value="${state.form.amount}" oninput="updateField('form','amount',this.value)"></div>
+          </div>
+          <button class="btn" style="margin-top:14px;background:var(--ledger);" onclick="addExpense()">+ Agregar</button>
+        ` : `
+          <div class="grid-form">
+            <div><label class="f">Fecha</label><input type="date" value="${state.incomeForm.date}" oninput="updateField('incomeForm','date',this.value)"></div>
+            <div><label class="f">Tipo</label>
+              <select oninput="updateField('incomeForm','type',this.value)">
+                ${INCOME_TYPES.map(c=>`<option value="${c.name}" ${c.name===state.incomeForm.type?"selected":""}>${c.code} · ${c.name}</option>`).join("")}
+              </select>
+            </div>
+            <div class="span2"><label class="f">Fuente (¿de quién / dónde?)</label><input type="text" placeholder="ej. Empresa XYZ, Cliente Juan..." value="${state.incomeForm.source}" oninput="updateField('incomeForm','source',this.value)"></div>
+            <div class="span2"><label class="f">Monto</label><input type="number" step="0.01" placeholder="0.00" value="${state.incomeForm.amount}" oninput="updateField('incomeForm','amount',this.value)"></div>
+          </div>
+          <button class="btn" style="margin-top:14px;background:var(--teal);" onclick="addIncome()">+ Agregar</button>
+        `}
+      </div>
+
+      <div class="card" style="margin-bottom:20px;">
+        <div class="filter-row">
+          <div><label class="f">Desde</label><input type="date" style="width:150px;" value="${state.dateFrom}" oninput="updateFilter('dateFrom',this.value)"></div>
+          <div><label class="f">Hasta</label><input type="date" style="width:150px;" value="${state.dateTo}" oninput="updateFilter('dateTo',this.value)"></div>
+          <div style="flex:1;min-width:160px;">
+            <label class="f">${isG?"Buscar descripción":"Buscar fuente"}</label>
+            <input type="text" placeholder="${isG?"ej. supermercado":"ej. cliente, empresa..."}" value="${isG?state.search:state.incomeSearch}" oninput="updateFilter('${isG?"search":"incomeSearch"}',this.value)">
+          </div>
+          <button class="btn-ghost" onclick="clearFilters()">Limpiar filtros</button>
+          <button class="btn" style="background:var(--gold);display:inline-flex;align-items:center;gap:6px;" onclick="exportExcel()">⬇ Exportar a Excel</button>
+        </div>
+        <div id="chipArea" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
+
+      <div class="main-grid">
+        <div class="card list-wrap" style="padding:0;">
+          <div class="list-inner">
+            <div class="row-head">
+              <span>Cód.</span><span>Fecha</span><span>${isG?"Categoría / Descripción":"Tipo / Fuente"}</span><span>${isG?"Método":""}</span><span style="text-align:right;">Monto</span><span></span>
+            </div>
+            <div id="listArea"></div>
+            <div class="total-row" id="totalRow"></div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <div class="label-sm" id="pieTitle"></div>
+            <canvas id="pieCanvas" height="200"></canvas>
+            <div id="pieLegend"></div>
+          </div>
+          <div class="card">
+            <div class="label-sm">Tendencia mensual</div>
+            <canvas id="barCanvas" height="190"></canvas>
+          </div>
+          <div class="summary-box">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+              <span style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-family:'IBM Plex Mono',monospace;">💰 Resumen</span>
+            </div>
+            <div class="summary-line"><span style="color:#BFD3C7;">Ingresos totales</span><span id="sumIncome" style="font-family:'IBM Plex Mono',monospace;"></span></div>
+            <div class="summary-line"><span style="color:#BFD3C7;">Gastos totales</span><span id="sumExpense" style="font-family:'IBM Plex Mono',monospace;"></span></div>
+            <div class="hr"></div>
+            <div class="summary-line" style="font-size:14px;font-weight:600;"><span>Balance</span><span id="sumBalance" style="font-family:'IBM Plex Mono',monospace;"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  renderDynamic();
+}
+
+function renderDynamic(){
+  const isG=state.tab==="gastos";
+  const fe=filteredExpenses(), fi=filteredIncomes();
+  const totExpFiltered=fe.reduce((s,x)=>s+x.amount,0), totIncFiltered=fi.reduce((s,x)=>s+x.amount,0);
+  const totExpAll=state.expenses.reduce((s,x)=>s+x.amount,0), totIncAll=state.incomes.reduce((s,x)=>s+x.amount,0);
+  const balance=totIncAll-totExpAll;
+
+  document.getElementById("countStat").textContent = `${state.expenses.length} gasto${state.expenses.length!==1?"s":""} · ${state.incomes.length} ingreso${state.incomes.length!==1?"s":""}`;
+  document.getElementById("incomeStat").textContent = fmt(totIncAll);
+  const balEl=document.getElementById("balanceStat");
+  balEl.textContent = fmt(balance);
+  balEl.style.color = balance<0 ? "#E0A0A0" : "#fff";
+
+  document.getElementById("errorBox").innerHTML = state.error ? `<div class="box box-error">${state.error}<span style="cursor:pointer;" onclick="closeError()">✕</span></div>` : "";
+  document.getElementById("noticeBox").innerHTML = state.notice ? `<div class="box box-notice">${state.notice}<span style="cursor:pointer;" onclick="closeNotice()">✕</span></div>` : "";
+
+  const chipArea=document.getElementById("chipArea");
+  if(isG){
+    chipArea.innerHTML = CATEGORIES.map(c=>{
+      const active=state.activeCats.includes(c.name);
+      return `<span class="chip ${active?"active":""}" style="${active?`background:${c.color};border-color:${c.color};`:""}" onclick="toggleCat('${c.name}')">${c.code} ${c.name}</span>`;
+    }).join("");
+  } else {
+    chipArea.innerHTML = INCOME_TYPES.map(c=>{
+      const active=state.activeIncomeTypes.includes(c.name);
+      return `<span class="chip ${active?"active":""}" style="${active?`background:${c.color};border-color:${c.color};`:""}" onclick="toggleIncomeType('${c.name}')">${c.code} ${c.name}</span>`;
+    }).join("");
+  }
+
+  const listArea=document.getElementById("listArea");
+  if(isG){
+    listArea.innerHTML = fe.length===0
+      ? `<div class="empty">${state.expenses.length===0?"Sin gastos registrados. Agrega el primero arriba.":"Ningún gasto coincide con estos filtros."}</div>`
+      : fe.map(x=>{
+          const c=catInfo(x.category);
+          const d=x.date.slice(5).split("-").reverse().join("/");
+          return `<div class="row-item">
+            <span class="code" style="color:${c.color};">${c.code}</span>
+            <span class="date-cell">${d}</span>
+            <span><div style="font-weight:500;">${x.description||"(sin descripción)"}</div><div style="font-size:11px;color:${c.color};">${x.category}</div></span>
+            <span style="font-size:12px;color:var(--inkSoft);">${x.method}</span>
+            <span class="amount-cell" style="color:var(--burgundy);">${fmt(x.amount)}</span>
+            <span class="del" onclick="removeExpense('${x.id}')">🗑</span>
+          </div>`;
+        }).join("");
+  } else {
+    listArea.innerHTML = fi.length===0
+      ? `<div class="empty">${state.incomes.length===0?"Sin ingresos registrados. Agrega el primero arriba.":"Ningún ingreso coincide con estos filtros."}</div>`
+      : fi.map(x=>{
+          const c=incInfo(x.type);
+          const d=x.date.slice(5).split("-").reverse().join("/");
+          return `<div class="row-item">
+            <span class="code" style="color:${c.color};">${c.code}</span>
+            <span class="date-cell">${d}</span>
+            <span><div style="font-weight:500;">${x.source||"(sin fuente)"}</div><div style="font-size:11px;color:${c.color};">${x.type}</div></span>
+            <span></span>
+            <span class="amount-cell" style="color:var(--teal);">${fmt(x.amount)}</span>
+            <span class="del" onclick="removeIncome('${x.id}')">🗑</span>
+          </div>`;
+        }).join("");
+  }
+  document.getElementById("totalRow").innerHTML = `<span>Total (${isG?fe.length:fi.length} mov.)</span><span>${fmt(isG?totExpFiltered:totIncFiltered)}</span>`;
+
+  document.getElementById("pieTitle").textContent = isG ? "Gastos por categoría" : "Ingresos por fuente";
+  const pieCanvas=document.getElementById("pieCanvas");
+  if(pieChart) pieChart.destroy();
+  let pieLabels=[], pieValues=[], pieColors=[];
+  if(isG){
+    const byCat={}; fe.forEach(x=>byCat[x.category]=(byCat[x.category]||0)+x.amount);
+    pieLabels=Object.keys(byCat); pieValues=Object.values(byCat); pieColors=pieLabels.map(l=>catInfo(l).color);
+  } else {
+    const byType={}; fi.forEach(x=>byType[x.type]=(byType[x.type]||0)+x.amount);
+    pieLabels=Object.keys(byType); pieValues=Object.values(byType); pieColors=pieLabels.map(l=>incInfo(l).color);
+  }
+  if(pieValues.length===0){
+    document.getElementById("pieLegend").innerHTML = `<p style="font-size:12.5px;color:var(--inkSoft);">Sin datos para graficar.</p>`;
+  } else {
+    pieChart=new Chart(pieCanvas,{type:"doughnut",data:{labels:pieLabels,datasets:[{data:pieValues,backgroundColor:pieColors,borderWidth:0}]},options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.label+": "+fmt(c.raw)}}}}});
+    const pairs=pieLabels.map((l,i)=>({name:l,value:pieValues[i],color:pieColors[i]})).sort((a,b)=>b.value-a.value).slice(0,5);
+    document.getElementById("pieLegend").innerHTML = pairs.map(p=>`<div class="legend-row"><span style="display:flex;align-items:center;gap:6px;color:var(--inkSoft);"><span style="width:8px;height:8px;border-radius:50%;background:${p.color};display:inline-block;"></span>${p.name}</span><span style="font-family:'IBM Plex Mono',monospace;">${fmt(p.value)}</span></div>`).join("");
+  }
+
+  const byMonth={};
+  fe.forEach(x=>{ const d=new Date(x.date+"T00:00:00"); const key=`${MONTHS_ES[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`; const sk=d.getFullYear()*100+d.getMonth(); byMonth[key]=byMonth[key]||{key,sk,gasto:0,ingreso:0}; byMonth[key].gasto+=x.amount; });
+  fi.forEach(x=>{ const d=new Date(x.date+"T00:00:00"); const key=`${MONTHS_ES[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`; const sk=d.getFullYear()*100+d.getMonth(); byMonth[key]=byMonth[key]||{key,sk,gasto:0,ingreso:0}; byMonth[key].ingreso+=x.amount; });
+  const barData=Object.values(byMonth).sort((a,b)=>a.sk-b.sk);
+  const barCanvas=document.getElementById("barCanvas");
+  if(barChart) barChart.destroy();
+  if(barData.length>0){
+    barChart=new Chart(barCanvas,{type:"bar",data:{labels:barData.map(b=>b.key),datasets:[
+      {label:"Ingresos",data:barData.map(b=>b.ingreso),backgroundColor:"#2F7A5C"},
+      {label:"Gastos",data:barData.map(b=>b.gasto),backgroundColor:"#8C3A3A"}
+    ]},options:{plugins:{legend:{labels:{font:{size:11}}}},scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10}}}}}});
+  }
+
+  document.getElementById("sumIncome").textContent = fmt(totIncAll);
+  document.getElementById("sumExpense").textContent = fmt(totExpAll);
+  document.getElementById("sumBalance").textContent = fmt(balance);
+}
+
+renderShell();
+</script>
+</body>
+</html>
